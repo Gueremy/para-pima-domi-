@@ -1,0 +1,41 @@
+name: DispoDocente public demo check
+on:
+  push:
+    branches: [qa/dispodocente-live-check]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read-only public HTTP smoke checks
+        shell: bash
+        run: |
+          python - <<'PY'
+          import urllib.request, urllib.error, json, time
+          base = "https://dispodocente-demo-9wlz.onrender.com"
+          def request(path):
+              req = urllib.request.Request(base + path, headers={"User-Agent":"DispoDocente-Portfolio-QA/1.0"})
+              try:
+                  with urllib.request.urlopen(req, timeout=95) as r:
+                      return r.status, r.read(200000)
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read(200000)
+          for path in ["/ready", "/health", "/", "/login.html", "/api/auth/demo-status", "/api/auth/me", "/api/admin/usuarios"]:
+              expected = 401 if path in ("/api/auth/me", "/api/admin/usuarios") else 200
+              try:
+                  code, body = request(path)
+                  valid = code == expected
+                  if path == "/ready" and code == 200:
+                      valid = valid and json.loads(body).get("status") == "ready"
+                  if path == "/api/auth/demo-status" and code == 200:
+                      data = json.loads(body)
+                      valid = valid and data.get("demoMode") is True and data.get("allowDemoAdmin") is False
+                  print(path, "HTTP", code, "PASS" if valid else "FAIL", flush=True)
+                  if not valid: raise SystemExit(1)
+              except (OSError, ValueError) as e:
+                  print(path, "FAIL", type(e).__name__, flush=True)
+                  raise SystemExit(1)
+          print("READ_ONLY_DEMO_SMOKE_PASS", flush=True)
+          PY
