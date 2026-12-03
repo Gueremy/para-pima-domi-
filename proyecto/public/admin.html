@@ -17,49 +17,53 @@
     </div>
   </nav>
 
-  <div class="container">
-    <h1 class="page-title">Panel de Administracion</h1>
-    <p class="page-subtitle">Gestiona usuarios y visualiza estadisticas del sistema.</p>
+  <main class="container admin-dashboard">
+    <header class="admin-heading">
+      <h1 class="page-title">Panel de Administración</h1>
+      <p class="page-subtitle">Gestiona usuarios y consulta las estadísticas del sistema.</p>
+    </header>
 
-    <!-- Stats -->
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1rem;margin-bottom:2rem">
-      <div class="card" style="text-align:center;padding:1.25rem">
-        <div style="font-size:2rem;font-weight:700;color:var(--primary)" id="stat-users">-</div>
-        <div style="color:var(--text-muted);font-size:0.85rem">Total usuarios</div>
+    <section class="admin-stats" aria-label="Resumen del sistema">
+      <div class="card admin-stat">
+        <div class="admin-stat-label">Total de usuarios</div>
+        <div class="admin-stat-value" id="stat-users">-</div>
       </div>
-      <div class="card" style="text-align:center;padding:1.25rem">
-        <div style="font-size:2rem;font-weight:700;color:var(--primary)" id="stat-docentes">-</div>
-        <div style="color:var(--text-muted);font-size:0.85rem">Docentes</div>
+      <div class="card admin-stat">
+        <div class="admin-stat-label">Docentes</div>
+        <div class="admin-stat-value" id="stat-docentes">-</div>
       </div>
-      <div class="card" style="text-align:center;padding:1.25rem">
-        <div style="font-size:2rem;font-weight:700;color:var(--primary)" id="stat-estudiantes">-</div>
-        <div style="color:var(--text-muted);font-size:0.85rem">Estudiantes</div>
+      <div class="card admin-stat">
+        <div class="admin-stat-label">Estudiantes</div>
+        <div class="admin-stat-value" id="stat-estudiantes">-</div>
       </div>
-      <div class="card" style="text-align:center;padding:1.25rem">
-        <div style="font-size:2rem;font-weight:700;color:var(--primary)" id="stat-tickets">-</div>
-        <div style="color:var(--text-muted);font-size:0.85rem">Tickets totales</div>
+      <div class="card admin-stat">
+        <div class="admin-stat-label">Tickets totales</div>
+        <div class="admin-stat-value" id="stat-tickets">-</div>
       </div>
-      <div class="card" style="text-align:center;padding:1.25rem">
-        <div style="font-size:2rem;font-weight:700;color:var(--warning)" id="stat-pending">-</div>
-        <div style="color:var(--text-muted);font-size:0.85rem">Tickets pendientes</div>
+      <div class="card admin-stat admin-stat-warning">
+        <div class="admin-stat-label">Tickets pendientes</div>
+        <div class="admin-stat-value" id="stat-pending">-</div>
       </div>
-    </div>
+    </section>
 
     <!-- Users table -->
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
-        <h2 class="section-title" style="margin-bottom:0">Usuarios del sistema</h2>
-        <button id="btn-open-docente-modal" class="btn btn-primary btn-sm">+ Registrar Docente</button>
+    <section class="card admin-users" aria-labelledby="admin-users-title">
+      <div class="admin-users-heading">
+        <div>
+          <h2 class="section-title" id="admin-users-title">Usuarios del sistema</h2>
+          <p class="admin-section-note">Administra las cuentas y sus permisos.</p>
+        </div>
+        <button type="button" id="btn-open-docente-modal" class="btn btn-primary" aria-haspopup="dialog">+ Registrar Docente</button>
       </div>
-      <div style="overflow-x:auto">
-        <table style="width:100%;border-collapse:collapse;font-size:0.9rem">
+      <div class="admin-table-scroll" role="region" aria-label="Tabla de usuarios; desplazamiento horizontal" tabindex="0">
+        <table class="admin-table">
           <thead>
             <tr style="border-bottom:2px solid var(--border)">
-              <th style="text-align:left;padding:0.5rem 0.75rem;color:var(--text-muted);font-weight:600">Nombre</th>
-              <th style="text-align:left;padding:0.5rem 0.75rem;color:var(--text-muted);font-weight:600">Email</th>
-              <th style="text-align:left;padding:0.5rem 0.75rem;color:var(--text-muted);font-weight:600">Rol</th>
-              <th style="text-align:left;padding:0.5rem 0.75rem;color:var(--text-muted);font-weight:600">Registro</th>
-              <th style="text-align:left;padding:0.5rem 0.75rem;color:var(--text-muted);font-weight:600">Acciones</th>
+              <th scope="col">Nombre</th>
+              <th scope="col">Correo</th>
+              <th scope="col">Rol</th>
+              <th scope="col">Registro</th>
+              <th scope="col">Acciones</th>
             </tr>
           </thead>
           <tbody id="usuarios-tbody">
@@ -67,44 +71,42 @@
           </tbody>
         </table>
       </div>
-    </div>
-  </div>
+    </section>
+  </main>
 
   <!-- Modal Crear Docente -->
-  <div id="docente-modal" class="modal">
-    <div class="modal-dialog">
+  <dialog id="docente-modal" class="modal admin-dialog" aria-labelledby="docente-modal-title">
       <div class="modal-header">
-        <h3 class="modal-title">Registrar Nuevo Docente</h3>
-        <button id="close-docente-modal" class="modal-close">&times;</button>
+        <h2 class="modal-title" id="docente-modal-title">Registrar Nuevo Docente</h2>
+        <button type="button" id="close-docente-modal" class="modal-close" aria-label="Cerrar formulario">&times;</button>
       </div>
       <div class="modal-body">
         <div id="docente-modal-alert"></div>
         <form id="nuevo-docente-form">
           <div class="form-group">
-            <label class="form-label">Nombre completo</label>
+            <label class="form-label" for="doc-nombre">Nombre completo</label>
             <input type="text" id="doc-nombre" class="form-control" placeholder="Ej: Patricia Morales" required />
           </div>
           <div class="form-group">
-            <label class="form-label">Correo institucional (@universidad.cl)</label>
+            <label class="form-label" for="doc-email">Correo institucional (@universidad.cl)</label>
             <input type="email" id="doc-email" class="form-control" placeholder="patricia.morales@universidad.cl" required />
           </div>
           <div class="form-group">
-            <label class="form-label">Carrera</label>
+            <label class="form-label" for="doc-carrera">Carrera</label>
             <input type="text" id="doc-carrera" class="form-control" placeholder="Ej: Ingeniería en Informática" />
           </div>
           <div class="form-group">
-            <label class="form-label">Asignatura</label>
+            <label class="form-label" for="doc-asignatura">Asignatura</label>
             <input type="text" id="doc-asignatura" class="form-control" placeholder="Ej: Arquitectura de Software" />
           </div>
           <div class="form-group">
-            <label class="form-label">Contraseña inicial</label>
+            <label class="form-label" for="doc-password">Contraseña inicial</label>
             <input type="password" id="doc-password" class="form-control" placeholder="Mínimo 6 caracteres" required minlength="6" />
           </div>
           <button type="submit" id="btn-save-docente" class="btn btn-primary" style="width:100%">Crear Docente</button>
         </form>
       </div>
-    </div>
-  </div>
+  </dialog>
 
   <script src="/js/shared.js"></script>
   <script src="/js/auth.js"></script>

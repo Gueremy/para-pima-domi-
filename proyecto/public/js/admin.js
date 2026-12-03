@@ -60,8 +60,8 @@ async function loadUsuarios() {
 
     const tdAcciones = document.createElement('td');
     tdAcciones.style.padding = '0.6rem 0.75rem';
-    tdAcciones.style.display = 'flex';
-    tdAcciones.style.gap = '0.4rem';
+    const actions = document.createElement('div');
+    actions.className = 'admin-row-actions';
 
     const btnRol = document.createElement('button');
     btnRol.className = 'btn btn-outline btn-sm';
@@ -75,8 +75,9 @@ async function loadUsuarios() {
     btnDel.textContent = 'Eliminar';
     btnDel.addEventListener('click', () => eliminarUsuario(u.id, u.nombre));
 
-    tdAcciones.appendChild(btnRol);
-    tdAcciones.appendChild(btnDel);
+    actions.appendChild(btnRol);
+    actions.appendChild(btnDel);
+    tdAcciones.appendChild(actions);
 
     tr.appendChild(tdNombre);
     tr.appendChild(tdEmail);
@@ -130,15 +131,19 @@ function initDocenteModal() {
   btnOpen.addEventListener('click', () => {
     alertEl.innerHTML = '';
     form.reset();
-    modal.classList.add('open');
+    modal.showModal();
+    document.getElementById('doc-nombre').focus();
   });
 
   if (btnClose) {
-    btnClose.addEventListener('click', () => modal.classList.remove('open'));
+    btnClose.addEventListener('click', () => modal.close());
   }
   modal.addEventListener('click', (e) => {
-    if (e.target === modal) modal.classList.remove('open');
+    if (e.target !== modal) return;
+    const bounds = modal.getBoundingClientRect();
+    if (e.clientX < bounds.left || e.clientX > bounds.right || e.clientY < bounds.top || e.clientY > bounds.bottom) modal.close();
   });
+  modal.addEventListener('close', () => btnOpen.focus());
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -174,7 +179,7 @@ function initDocenteModal() {
       submitBtn.disabled = false;
 
       setTimeout(async () => {
-        modal.classList.remove('open');
+        if (modal.open) modal.close();
         await loadUsuarios();
         await loadStats();
       }, 1000);

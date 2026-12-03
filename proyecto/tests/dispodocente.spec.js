@@ -596,6 +596,59 @@ test.describe('6. Panel Admin', () => {
     await logoutViaBrowser(page);
   });
 
+  test('6.6 Admin: formulario cerrado por defecto, apertura y cierre accesibles', async ({ page }) => {
+    const login = await page.request.post(`${BASE}/api/auth/demo-login`, { data: { rol: 'admin' } });
+    expect(login.ok()).toBeTruthy();
+    await page.goto(`${BASE}/admin.html`);
+    await expect(page.locator('#stat-users')).not.toHaveText('-');
+    const dialog = page.getByRole('dialog', { name: 'Registrar Nuevo Docente' });
+    await expect(dialog).toBeHidden();
+    await page.locator('#btn-open-docente-modal').click();
+    await expect(dialog).toBeVisible();
+    await expect(page.locator('#doc-nombre')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('#btn-open-docente-modal')).toBeFocused();
+    await page.locator('#btn-open-docente-modal').click();
+    await page.getByRole('button', { name: 'Cerrar formulario' }).click();
+    await expect(dialog).toBeHidden();
+    await page.request.post(`${BASE}/api/auth/logout`);
+  });
+
+  test('6.7 Admin móvil: tabla contenida y formulario utilizable a 360px', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const login = await page.request.post(`${BASE}/api/auth/demo-login`, { data: { rol: 'admin' } });
+    expect(login.ok()).toBeTruthy();
+    await page.goto(`${BASE}/admin.html`);
+    await expect(page.locator('#stat-users')).not.toHaveText('-');
+    await expect(page.locator('#usuarios-tbody tr').first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+    expect(await page.locator('.admin-table-scroll').evaluate(el => el.scrollWidth > el.clientWidth)).toBeTruthy();
+    await page.locator('#btn-open-docente-modal').click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    const box = await page.getByRole('dialog').boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+    await page.keyboard.press('Escape');
+    await page.request.post(`${BASE}/api/auth/logout`);
+  });
+
+  test('6.8 Navegación móvil: enlaces accesibles sin desbordamiento a 360px', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(BASE);
+    await expect(page.locator('#docentes-grid')).toBeVisible();
+    await expect(page.locator('#nav-guest-login a')).toBeVisible();
+    expect(await page.evaluate(() => document.querySelector('.navbar').scrollWidth <= window.innerWidth)).toBeTruthy();
+    const login = await page.request.post(`${BASE}/api/auth/demo-login`, { data: { rol: 'estudiante' } });
+    expect(login.ok()).toBeTruthy();
+    await page.goto(`${BASE}/estudiante.html`);
+    await expect(page.locator('#nav-username')).not.toHaveText('');
+    await expect(page.locator('#btn-logout')).toBeVisible();
+    expect(await page.evaluate(() => document.querySelector('.navbar').scrollWidth <= window.innerWidth)).toBeTruthy();
+    expect(await page.locator('#btn-logout').evaluate(el => el.getBoundingClientRect().height >= 44)).toBeTruthy();
+    await page.request.post(`${BASE}/api/auth/logout`);
+  });
+
   test('6.5 Estudiante en admin.html redirige a login', async ({ page }) => {
     await loginViaBrowser(page, 'estudiante@universidad.cl', 'Estudiante123!');
     await page.goto(`${BASE}/admin.html`);
