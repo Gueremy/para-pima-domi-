@@ -37,7 +37,7 @@ function recordFailedLogin(ip) {
 router.post('/register', async (req, res) => {
   const { email, password, nombre, rol } = req.body;
 
-  if (!email || !password || !nombre || !rol) {
+  if ([email, password, nombre, rol].some(value => typeof value !== 'string' || !value.trim())) {
     return res.status(400).json({ error: 'Todos los campos son requeridos' });
   }
   if (!email.endsWith(DOMAIN)) {
@@ -83,7 +83,7 @@ router.post('/login', async (req, res) => {
 
   const { email, password } = req.body;
 
-  if (!email || !password) {
+  if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
     recordFailedLogin(ip);
     return res.status(400).json({ error: 'Email y contraseña requeridos' });
   }
@@ -156,16 +156,13 @@ router.post('/logout', (req, res) => {
   });
 });
 
-router.get('/me', (req, res) => {
-  if (!req.session || !req.session.user) {
-    return res.status(401).json({ error: 'No autenticado' });
-  }
+router.get('/me', requireAuth, (req, res) => {
   return res.json({ user: req.session.user });
 });
 
 router.patch('/nombre', requireAuth, (req, res) => {
   const { nombre } = req.body;
-  if (!nombre || nombre.trim().length < 2) return res.status(400).json({ error: 'Nombre inválido' });
+  if (typeof nombre !== 'string' || nombre.trim().length < 2) return res.status(400).json({ error: 'Nombre inválido' });
   db.prepare('UPDATE users SET nombre=? WHERE id=?').run(nombre.trim(), req.session.user.id);
   req.session.user.nombre = nombre.trim();
   res.json({ ok: true });

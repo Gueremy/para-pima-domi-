@@ -908,6 +908,32 @@ test.describe('8.5. Seguridad Crítica y Endurecimiento', () => {
     expect(meRes.status()).toBe(401);
   });
 
+  test('8.6.4 (QA) Registro y edición de perfil rechazan tipos inválidos sin error 500', async ({ request }) => {
+    const invalid = await request.post(`${BASE}/api/auth/register`, {
+      data: { email: 123, password: 'SyntheticPass123!', nombre: 'Prueba QA', rol: 'estudiante' },
+    });
+    expect(invalid.status()).toBe(400);
+    expect((await invalid.json()).error).toBeTruthy();
+
+    const anonymous = await request.get(`${BASE}/api/auth/me`);
+    expect(anonymous.status()).toBe(401);
+
+    const login = await request.post(`${BASE}/api/auth/demo-login`, {
+      data: { rol: 'estudiante' },
+    });
+    expect(login.ok()).toBeTruthy();
+    const me = await request.get(`${BASE}/api/auth/me`);
+    expect(me.status()).toBe(200);
+    expect((await me.json()).user.rol).toBe('estudiante');
+
+    const badName = await request.patch(`${BASE}/api/auth/nombre`, {
+      data: { nombre: { invalid: true } },
+    });
+    expect(badName.status()).toBe(400);
+    expect((await badName.json()).error).toBeTruthy();
+    await request.post(`${BASE}/api/auth/logout`);
+  });
+
   test('8.6.3 (SEC-10) En modo demo las cuentas base están protegidas contra eliminación o degradación', async ({ playwright }) => {
     const adminReq = await playwright.request.newContext();
     const adminLogin = await adminReq.post(`${BASE}/api/auth/login`, {
