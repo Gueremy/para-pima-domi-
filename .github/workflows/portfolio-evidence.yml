@@ -1,0 +1,117 @@
+name: DispoDocente release and portfolio evidence
+on:
+  push:
+    branches: [qa/dispodocente-portfolio-evidence]
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - name: Verify public release behavior
+        shell: bash
+        run: |
+          python - <<'PY'
+          import urllib.request, urllib.error, json, time
+          base = "https://dispodocente-demo-9wlz.onrender.com"
+          def get(path, payload=None):
+              data=None if payload is None else json.dumps(payload).encode()
+              req=urllib.request.Request(base+path,data=data,headers={"Content-Type":"application/json","User-Agent":"DispoDocente-Release-QA/1.0"})
+              try:
+                  with urllib.request.urlopen(req,timeout=90) as r: return r.status,r.read(100000)
+              except urllib.error.HTTPError as e: return e.code,e.read(100000)
+          # An invalid non-string email is rejected before any write by the new release.
+          # No real account, ticket, or password is used or created.
+          for i in range(15):
+              try:
+                  status,body=get("/api/auth/register",{"email":123,"password":"SyntheticQAOnly123!","nombre":"QA inválida","rol":"estudiante"})
+                  print("Release regression HTTP",status,flush=True)
+                  if status==400 and json.loads(body).get("error"):
+                      break
+              except (OSError,ValueError): pass
+              time.sleep(20)
+          else: raise SystemExit("Release behavior not verified")
+          for path,expected in [("/ready",200),("/health",200),("/",200),("/login.html",200),("/api/auth/demo-status",200),("/api/auth/me",401),("/api/admin/usuarios",401)]:
+              status,body=get(path)
+              assert status==expected, (path,status)
+              if path=="/ready": assert json.loads(body).get("status")=="ready"
+              if path=="/api/auth/demo-status":
+                  d=json.loads(body)
+                  assert d.get("demoMode") is True and d.get("allowDemoAdmin") is False
+              print(path,"HTTP",status,"PASS",flush=True)
+          print("RELEASE_BEHAVIOR_VERIFIED",flush=True)
+          PY
+  portfolio:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 9a2e18b918fc8d3ea7e07cb38300bc4a8a76cd90
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: proyecto/package-lock.json
+      - name: Prepare isolated synthetic environment
+        working-directory: proyecto
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          cp .env.example .env
+          npm run seed:demo
+          node server/index.js > "$RUNNER_TEMP/dispodocente-server.log" 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:3000/ready >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3000/ready >/dev/null
+      - name: Capture genuine browser screenshots from the merged commit
+        working-directory: proyecto
+        shell: bash
+        run: |
+          mkdir -p portfolio-evidence
+          node <<'JS'
+          const {chromium} = require('@playwright/test');
+          const fs = require('node:fs');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            const base='http://127.0.0.1:3000';
+            const records=[];
+            async function capture({file,path,role,mobile,heading,ready}){
+              const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:960},deviceScaleFactor:1,locale:'es-CL',isMobile:!!mobile,hasTouch:!!mobile});
+              try {
+                if(role){
+                  const r=await ctx.request.post(base+'/api/auth/demo-login',{data:{rol:role}});
+                  if(!r.ok())throw Error('Synthetic login failed: '+role);
+                  const me=await ctx.request.get(base+'/api/auth/me');
+                  if(!me.ok()||(await me.json()).user.rol!==role)throw Error('Role verification failed');
+                }
+                const page=await ctx.newPage();
+                await page.goto(base+path,{waitUntil:'networkidle'});
+                await page.getByRole('heading',{name:heading,exact:true}).first().waitFor({state:'visible'});
+                if(ready)await ready(page);
+                await page.evaluate(()=>document.fonts.ready);
+                await page.screenshot({path:'portfolio-evidence/'+file,fullPage:!mobile,animations:'disabled'});
+                records.push({file,path,role:role||'guest',viewport:mobile?'390x844':'1440x960',source:'isolated real app, synthetic data'});
+                console.log('CAPTURED',file);
+              } finally {await ctx.close();}
+            }
+            await capture({file:'01-buscador-docentes.png',path:'/',heading:'Buscar Docentes',ready:p=>p.locator('#docentes-grid').waitFor({state:'visible'})});
+            await capture({file:'02-inicio-sesion.png',path:'/login.html',heading:'Iniciar Sesion'});
+            await capture({file:'03-panel-estudiante.png',path:'/estudiante.html',role:'estudiante',heading:'Mi Panel'});
+            await capture({file:'04-panel-docente.png',path:'/docente.html',role:'docente',heading:'Panel Docente'});
+            await capture({file:'05-panel-administracion.png',path:'/admin.html',role:'admin',heading:'Panel de Administracion',ready:p=>p.waitForFunction(()=>document.querySelector('#stat-users')?.textContent.trim()!=='-')});
+            await capture({file:'06-buscador-movil.png',path:'/',heading:'Buscar Docentes',mobile:true,ready:p=>p.locator('#docentes-grid').waitFor({state:'visible'})});
+            await capture({file:'07-estudiante-movil.png',path:'/estudiante.html',role:'estudiante',heading:'Mi Panel',mobile:true});
+            fs.writeFileSync('portfolio-evidence/manifest.json',JSON.stringify({commit:'9a2e18b918fc8d3ea7e07cb38300bc4a8a76cd90',records},null,2));
+            fs.writeFileSync('portfolio-evidence/LEEME.txt','Capturas reales de DispoDocente, ejecutado localmente en CI desde el commit fusionado, con datos ficticios. No representan usuarios reales ni acreditan que Render ejecute ese SHA exacto. Panel administrativo solo local.\n');
+            await browser.close();
+            console.log('PORTFOLIO_CAPTURES_VERIFIED',records.length);
+          })().catch(e=>{console.error(e.message);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DispoDocente-capturas-portafolio
+          path: proyecto/portfolio-evidence/
+          if-no-files-found: error
+          retention-days: 90
