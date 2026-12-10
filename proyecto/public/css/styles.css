@@ -247,6 +247,7 @@ textarea.form-control { resize: vertical; min-height: 100px; }
 
 /* TABS */
 .tabs {
+  flex-wrap: wrap;
   display: flex;
   gap: 0.5rem;
   border-bottom: 2px solid var(--border);
